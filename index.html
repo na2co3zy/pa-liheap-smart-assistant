@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PA LIHEAP Smart Assistant (Prototype)</title>
+  <style>
+    :root{
+      --bg:#f4f6f8; --card:#fff; --text:#12212f; --muted:#5b6b7a;
+      --brand:#2a5d9f; --brand2:#1f4a80; --ok:#1a7f37; --warn:#b54708; --bad:#b42318;
+      --border:#d6dde5; --shadow:0 10px 25px rgba(0,0,0,.08); --radius:14px;
+    }
+    body{margin:0;background:var(--bg);font-family:Arial,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text);}
+    .wrap{max-width:920px;margin:32px auto;padding:0 16px;}
+    .topbar{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;margin-bottom:14px;}
+    .title h1{margin:0;color:var(--brand);font-size:24px;line-height:1.2}
+    .title p{margin:6px 0 0;color:var(--muted);max-width:62ch}
+    .pill{display:inline-flex;gap:8px;align-items:center;background:#eaf1fb;color:var(--brand2);
+      border:1px solid #cfe0f7;border-radius:999px;padding:8px 12px;font-size:12px;white-space:nowrap}
+    .grid{display:grid;grid-template-columns: 1.2fr .8fr;gap:16px}
+    @media (max-width: 880px){ .grid{grid-template-columns:1fr} }
+
+    .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+    .card-h{padding:16px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .card-h h2{margin:0;font-size:16px}
+    .card-b{padding:16px 18px}
+
+    .stepper{display:flex;gap:8px;align-items:center}
+    .step{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px}
+    .dot{width:10px;height:10px;border-radius:50%;background:#cfd8e3}
+    .step.active{color:var(--brand2);font-weight:700}
+    .step.active .dot{background:var(--brand)}
+    .step.done{color:var(--ok);font-weight:700}
+    .step.done .dot{background:var(--ok)}
+    .sep{width:18px;height:1px;background:#cfd8e3}
+
+    label{display:block;margin:12px 0 6px;font-weight:700;font-size:13px}
+    input,select,textarea{
+      width:100%;padding:10px 10px;border:1px solid #cbd5e1;border-radius:10px;
+      font-size:14px;background:#fff;box-sizing:border-box
+    }
+    textarea{min-height:86px;resize:vertical}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media (max-width: 540px){ .row{grid-template-columns:1fr} }
+
+    .btns{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+    button{
+      border:0;border-radius:10px;padding:10px 12px;font-size:14px;cursor:pointer;
+      background:var(--brand);color:#fff
+    }
+    button:hover{background:var(--brand2)}
+    button.ghost{background:#fff;color:var(--brand2);border:1px solid #cfe0f7}
+    button.ghost:hover{background:#f2f7ff}
+    button.danger{background:var(--bad)}
+    button.danger:hover{filter:brightness(.92)}
+    .small{font-size:12px;color:var(--muted);line-height:1.35}
+    .note{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:12px;margin-top:10px}
+
+    .badge{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:8px 12px;font-weight:800;font-size:12px}
+    .b-ok{background:#e8f5ee;color:var(--ok);border:1px solid #bde8cc}
+    .b-warn{background:#fff3e6;color:var(--warn);border:1px solid #ffd7b1}
+    .b-bad{background:#fdeceb;color:var(--bad);border:1px solid #f6c7c3}
+
+    .kpi{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+    .kpi .box{border:1px solid var(--border);border-radius:12px;padding:12px;background:#fff}
+    .kpi .box .t{font-size:12px;color:var(--muted)}
+    .kpi .box .v{font-size:16px;font-weight:800;margin-top:4px}
+
+    .list{margin:10px 0 0;padding-left:18px}
+    .list li{margin:6px 0}
+    .hr{height:1px;background:var(--border);margin:14px 0}
+    .hide{display:none!important}
+
+    .chat{border:1px solid var(--border);border-radius:12px;padding:10px;background:#fbfdff}
+    .chatlog{max-height:220px;overflow:auto;padding:8px;border-radius:10px;background:#fff;border:1px solid #e6edf5}
+    .msg{margin:8px 0;display:flex}
+    .msg .bubble{max-width:86%;padding:10px 12px;border-radius:14px;font-size:13px;line-height:1.35;border:1px solid #e6edf5}
+    .msg.user{justify-content:flex-end}
+    .msg.user .bubble{background:#f1f7ff;border-color:#d9e9ff}
+    .msg.bot .bubble{background:#f8fafc}
+    .chatrow{display:flex;gap:8px;margin-top:8px}
+    .chatrow input{flex:1}
+    .tag{display:inline-block;background:#f1f5f9;border:1px solid #e2e8f0;color:#334155;border-radius:999px;padding:5px 10px;font-size:12px;margin:6px 6px 0 0;cursor:pointer}
+    .tag:hover{background:#eaf2ff;border-color:#cfe0f7}
+
+    .footer{margin:14px 0 0;color:var(--muted);font-size:12px}
+    code{background:#f1f5f9;padding:2px 6px;border-radius:6px}
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="title">
+        <h1>PA LIHEAP Smart Assistant (Prototype)</h1>
+        <p>Pre-screen eligibility and generate personalized next steps for applying to the Low-Income Home Energy Assistance Program.</p>
+      </div>
+      <div class="pill" title="This is a prototype, not an official eligibility decision.">
+        <span>Prototype</span> • <span>No identity data stored</span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- Main -->
+      <div class="card">
+        <div class="card-h">
+          <h2>User Workflow</h2>
+          <div class="stepper" aria-label="Steps">
+            <div class="step active" id="s1"><span class="dot"></span>1 Intake</div><div class="sep"></div>
+            <div class="step" id="s2"><span class="dot"></span>2 Screening</div><div class="sep"></div>
+            <div class="step" id="s3"><span class="dot"></span>3 Guidance</div>
+          </div>
+        </div>
+
+        <div class="card-b">
+          <!-- STEP 1 -->
+          <section id="step1">
+            <div class="note">
+              <div><b>Privacy-by-design:</b> This prototype uses ranges and yes/no questions. Do not enter names, SSN, or full addresses.</div>
+            </div>
+
+            <div class="row">
+              <div>
+                <label>County (for demo)</label>
+                <select id="county">
+                  <option>Philadelphia</option>
+                  <option>Allegheny</option>
+                  <option>Montgomery</option>
+                  <option>Dauphin</option>
+                  <option>Other PA County</option>
+                </select>
+              </div>
+              <div>
+                <label>Household size</label>
+                <select id="hh">
+                  <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+                  <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8+</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row">
+              <div>
+                <label>Annual household income (estimate)</label>
+                <input id="income" type="number" placeholder="e.g., 28000" />
+                <div class="small">Use an estimate. The tool will classify as <b>likely</b> eligible / ineligible / needs review.</div>
+              </div>
+              <div>
+                <label>Housing type</label>
+                <select id="housing">
+                  <option>Renting</option>
+                  <option>Owning</option>
+                  <option>Staying with others / temporary</option>
+                </select>
+              </div>
+            </div>
+
+            <label>Primary heating source</label>
+            <select id="heat">
+              <option>Gas</option>
+              <option>Electric</option>
+              <option>Oil</option>
+              <option>Propane</option>
+              <option>Wood / coal</option>
+              <option>Other</option>
+            </select>
+
+            <div class="row">
+              <div>
+                <label>Are you behind on your heating bill?</label>
+                <select id="behind">
+                  <option value="no">No</option>
+                  <option value="some">Yes, a little behind</option>
+                  <option value="serious">Yes, seriously behind</option>
+                </select>
+              </div>
+              <div>
+                <label>Shutoff / crisis risk?</label>
+                <select id="crisis">
+                  <option value="no">No</option>
+                  <option value="notice">I received a shutoff notice / fuel shortage</option>
+                  <option value="already">Service already shut off / no heat</option>
+                </select>
+                <div class="small">Used to prioritize <b>crisis guidance</b> (not a final determination).</div>
+              </div>
+            </div>
+
+            <label>Does your household include anyone in a vulnerable group?</label>
+            <select id="vuln">
+              <option value="none">No</option>
+              <option value="elder">Elderly (60+)</option>
+              <option value="child">Child under 5</option>
+              <option value="disability">Person with disability / serious health condition</option>
+            </select>
+
+            <div class="btns">
+              <button onclick="goScreening()">Run Smart Screening</button>
+              <button class="ghost" onclick="fillDemo()">Auto-fill demo inputs</button>
+            </div>
+          </section>
+
+          <!-- STEP 2 -->
+          <section id="step2" class="hide">
+            <div id="screeningHeader"></div>
+
+            <div class="kpi">
+              <div class="box">
+                <div class="t">Household size</div>
+                <div class="v" id="kpiHh">—</div>
+              </div>
+              <div class="box">
+                <div class="t">Income threshold (prototype config)</div>
+                <div class="v" id="kpiLimit">—</div>
+              </div>
+            </div>
+
+            <div class="hr"></div>
+            <div id="screeningWhy"></div>
+
+            <div class="btns">
+              <button onclick="goGuidance()">View Personalized Guidance</button>
+              <button class="ghost" onclick="backToIntake()">Edit Inputs</button>
+              <button class="ghost" onclick="copySummary()">Copy Summary</button>
+            </div>
+
+            <div class="footer">
+              Note: For real deployment, eligibility thresholds should be pulled from official DHS/LIHEAP guidance and updated each season.
+            </div>
+          </section>
+
+          <!-- STEP 3 -->
+          <section id="step3" class="hide">
+            <div id="guidanceHeader"></div>
+            <div id="guidanceBody"></div>
+
+            <div class="hr"></div>
+
+            <div class="chat">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                <b>Ask the Assistant (prototype FAQ)</b>
+                <span class="small">Rule-based responses (no external API)</span>
+              </div>
+
+              <div class="chatlog" id="chatlog" aria-live="polite"></div>
+
+              <div>
+                <span class="tag" onclick="askTag('What documents do I need?')">documents</span>
+                <span class="tag" onclick="askTag('How do I apply?')">how to apply</span>
+                <span class="tag" onclick="askTag('What is a crisis grant?')">crisis grant</span>
+                <span class="tag" onclick="askTag('Will renting affect eligibility?')">renters</span>
+              </div>
+
+              <div class="chatrow">
+                <input id="chatin" placeholder="Type a question (e.g., what documents do I need?)" />
+                <button onclick="sendChat()">Send</button>
+              </div>
+            </div>
+
+            <div class="hr"></div>
+
+            <div class="card" style="box-shadow:none;border-radius:12px;">
+              <div class="card-h" style="border-bottom:1px solid var(--border);">
+                <h2>Tester Feedback (for the assignment)</h2>
+                <span class="small">Let a friend/classmate fill this after trying.</span>
+              </div>
+              <div class="card-b">
+                <div class="row">
+                  <div>
+                    <label>Tester name (optional)</label>
+                    <input id="tname" placeholder="e.g., classmate / friend" />
+                  </div>
+                  <div>
+                    <label>Overall experience</label>
+                    <select id="trate">
+                      <option>Very clear</option>
+                      <option>Mostly clear</option>
+                      <option>Somewhat confusing</option>
+                      <option>Confusing</option>
+                    </select>
+                  </div>
+                </div>
+
+                <label>What worked well?</label>
+                <textarea id="tgood" placeholder="e.g., The guidance checklist was helpful..."></textarea>
+
+                <label>What was confusing / needs improvement?</label>
+                <textarea id="tbad" placeholder="e.g., I wasn't sure what 'crisis' meant..."></textarea>
+
+                <div class="btns">
+                  <button class="ghost" onclick="exportFeedback()">Generate feedback text (copy)</button>
+                  <button class="ghost" onclick="restart()">Start over</button>
+                </div>
+                <div class="small" id="fbOut"></div>
+              </div>
+            </div>
+
+            <div class="footer">
+              Disclaimer: This prototype provides preliminary screening and guidance only. Final eligibility is determined by Pennsylvania DHS.
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Sidebar -->
+      <div class="card">
+        <div class="card-h">
+          <h2>Policy Basis (Prototype)</h2>
+        </div>
+        <div class="card-b">
+          <div class="small">
+            This prototype demonstrates how PA could use an AI-like assistant to:
+            <ul class="list">
+              <li>Reduce call center load via <b>pre-screening</b></li>
+              <li>Provide <b>clear next steps</b> and document checklists</li>
+              <li>Route urgent cases to <b>crisis guidance</b></li>
+            </ul>
+            <div class="note">
+              <b>Instructor-friendly note:</b> In your paper, state that thresholds and official links should be maintained by DHS and updated each season.
+            </div>
+            <div class="hr"></div>
+            <b>Prototype configuration</b>
+            <div class="small">
+              Income thresholds are simplified for demo. You can adjust them in the code:
+              <div style="margin-top:8px;">
+                <code>BASE_LIMIT</code> and <code>INCREMENT</code>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- grid -->
+  </div><!-- wrap -->
+
+<script>
+  // ---------------------------
+  // Prototype config (edit here)
+  // ---------------------------
+  // IMPORTANT: These are simplified placeholders for a class prototype.
+  // In a real deployment, fetch current thresholds from official DHS guidance each season.
+  const BASE_LIMIT = 24000;     // approx limit for 1-person household (demo)
+  const INCREMENT  = 8500;      // per additional household member (demo)
+  const ELIG_BUFFER = 1500;     // "needs review" band to avoid false certainty
+
+  // State for the session
+  let session = {};
+
+  function setStep(active){
+    const steps = ["s1","s2","s3"];
+    steps.forEach((id, idx) => {
+      const el = document.getElementById(id);
+      el.classList.remove("active","done");
+      if(idx+1 < active) el.classList.add("done");
+      if(idx+1 === active) el.classList.add("active");
+    });
+  }
+
+  function showOnly(stepId){
+    ["step1","step2","step3"].forEach(id => document.getElementById(id).classList.add("hide"));
+    document.getElementById(stepId).classList.remove("hide");
+  }
+
+  function limitFor(hh){
+    const n = (hh >= 8) ? 8 : hh;
+    return BASE_LIMIT + INCREMENT * (n - 1);
+  }
+
+  function classify(income, limit){
+    // Avoid hard "eligible" decisions: return "likely eligible", "needs review", "likely ineligible"
+    if(income <= limit - ELIG_BUFFER) return "likely_eligible";
+    if(income >= limit + ELIG_BUFFER) return "likely_ineligible";
+    return "needs_review";
+  }
+
+  function readInputs(){
+    const hhRaw = document.getElementById("hh").value;
+    const hh = (hhRaw === "8+") ? 8 : parseInt(hhRaw,10);
+    return {
+      county: document.getElementById("county").value,
+      hh,
+      income: parseFloat(document.getElementById("income").value),
+      housing: document.getElementById("housing").value,
+      heat: document.getElementById("heat").value,
+      behind: document.getElementById("behind").value,
+      crisis: document.getElementById("crisis").value,
+      vuln: document.getElementById("vuln").value
+    };
+  }
+
+  function goScreening(){
+    const data = readInputs();
+    if(Number.isNaN(data.income) || data.income < 0){
+      alert("Please enter a valid income estimate.");
+      return;
+    }
+
+    const lim = limitFor(data.hh);
+    const cls = classify(data.income, lim);
+
+    session = { ...data, limit: lim, cls };
+
+    setStep(2);
+    showOnly("step2");
+
+    // KPI
+    document.getElementById("kpiHh").textContent = `${session.hh}`;
+    document.getElementById("kpiLimit").textContent = `$${lim.toLocaleString()}`;
+
+    // Header badge
+    const hdr = document.getElementById("screeningHeader");
+    hdr.innerHTML = renderScreeningHeader();
+
+    // Why section
+    document.getElementById("screeningWhy").innerHTML = renderWhy();
+  }
+
+  function renderScreeningHeader(){
+    let badge = "";
+    let title = "";
+    if(session.cls === "likely_eligible"){
+      badge = `<span class="badge b-ok">Preliminary Result: Likely Eligible</span>`;
+      title = `Your inputs suggest you may qualify for LIHEAP support.`;
+    } else if(session.cls === "needs_review"){
+      badge = `<span class="badge b-warn">Preliminary Result: Needs Review</span>`;
+      title = `Your income is near the threshold. A caseworker review may be needed.`;
+    } else {
+      badge = `<span class="badge b-bad">Preliminary Result: Likely Ineligible</span>`;
+      title = `Your inputs suggest you may be above the income threshold.`;
+    }
+
+    // Crisis prioritization note
+    let crisisNote = "";
+    if(session.crisis !== "no"){
+      crisisNote = `<div class="note"><b>Urgent:</b> Your inputs indicate possible loss of heat. The guidance page will prioritize <b>crisis steps</b>.</div>`;
+    }
+
+    return `
+      ${badge}
+      <div style="margin-top:10px;"><b>${title}</b></div>
+      <div class="small" style="margin-top:8px;">
+        This is a prototype pre-screen, not a final eligibility determination.
+      </div>
+      ${crisisNote}
+    `;
+  }
+
+  function renderWhy(){
+    const inTxt = `$${session.income.toLocaleString()}`;
+    const limTxt = `$${session.limit.toLocaleString()}`;
+
+    let bullets = [];
+    bullets.push(`<li>Income estimate: <b>${inTxt}</b></li>`);
+    bullets.push(`<li>Demo threshold for household size ${session.hh}: <b>${limTxt}</b></li>`);
+    bullets.push(`<li>County for demo: <b>${session.county}</b> (real tool would validate residency)</li>`);
+    bullets.push(`<li>Heating source: <b>${session.heat}</b></li>`);
+    if(session.behind !== "no") bullets.push(`<li>Billing status: <b>${session.behind}</b></li>`);
+    if(session.vuln !== "none") bullets.push(`<li>Vulnerability flag: <b>${prettyVuln(session.vuln)}</b> (used for prioritization guidance)</li>`);
+    if(session.crisis !== "no") bullets.push(`<li>Crisis risk: <b>${prettyCrisis(session.crisis)}</b> (routes to urgent steps)</li>`);
+
+    let caution = "";
+    if(session.cls === "needs_review"){
+      caution = `<div class="note"><b>Why “needs review”?</b> Income is close to the threshold. Real eligibility may depend on documentation, deductions, and program rules.</div>`;
+    }
+
+    return `
+      <b>How this prototype made its recommendation</b>
+      <ul class="list">${bullets.join("")}</ul>
+      ${caution}
+    `;
+  }
+
+  function goGuidance(){
+    setStep(3);
+    showOnly("step3");
+
+    document.getElementById("guidanceHeader").innerHTML = renderGuidanceHeader();
+    document.getElementById("guidanceBody").innerHTML = renderGuidanceBody();
+
+    // seed chat
+    resetChat();
+    botMsg("Hi! I’m the LIHEAP Smart Assistant (prototype). Ask me about documents, how to apply, or crisis help.");
+  }
+
+  function renderGuidanceHeader(){
+    const badge =
+      session.cls === "likely_eligible" ? `<span class="badge b-ok">Guidance for likely eligible applicants</span>` :
+      session.cls === "needs_review"    ? `<span class="badge b-warn">Guidance for borderline / needs review</span>` :
+                                          `<span class="badge b-bad">Guidance for likely ineligible applicants</span>`;
+    return `
+      ${badge}
+      <div style="margin-top:10px;"><b>Personalized Next Steps</b></div>
+      <div class="small" style="margin-top:6px;">Based on your inputs: household size ${session.hh}, heating ${session.heat}, housing ${session.housing}.</div>
+    `;
+  }
+
+  function renderGuidanceBody(){
+    const docs = buildDocsChecklist();
+    const steps = buildApplicationSteps();
+    const crisisBlock = buildCrisisBlock();
+    const benefit = buildBenefitEstimateText();
+
+    return `
+      ${crisisBlock}
+      <div class="note">
+        <b>Estimated support (demo):</b> ${benefit}<br/>
+        <span class="small">This estimate is illustrative for the prototype; actual amounts vary.</span>
+      </div>
+
+      <b>Document Checklist (auto-generated)</b>
+      <ul class="list">${docs.map(d => `<li>${d}</li>`).join("")}</ul>
+
+      <div class="hr"></div>
+
+      <b>Step-by-step Application Guidance</b>
+      <ol class="list">${steps.map(s => `<li>${s}</li>`).join("")}</ol>
+
+      <div class="hr"></div>
+
+      <b>Built-in safety features (what to mention in your paper)</b>
+      <ul class="list">
+        <li>Uses <b>preliminary screening</b> labels (avoids “final decisions”).</li>
+        <li>Avoids collecting direct identifiers (privacy-by-design).</li>
+        <li>Routes crisis indicators to urgent guidance (harm reduction).</li>
+        <li>Encourages confirmation via official channels (accountability).</li>
+      </ul>
+    `;
+  }
+
+  function buildBenefitEstimateText(){
+    // Simple heuristic for demo polish (not real policy):
+    // crisis + vuln -> higher range; otherwise standard demo range.
+    if(session.crisis !== "no" && session.cls !== "likely_ineligible") return "$500–$1,000 (crisis priority indicated)";
+    if(session.vuln !== "none" && session.cls !== "likely_ineligible") return "$300–$900 (vulnerability flag indicated)";
+    if(session.cls === "likely_eligible") return "$200–$800 (typical cash support range in this demo)";
+    if(session.cls === "needs_review") return "$200–$600 (if determined eligible after review)";
+    return "Not applicable (screening suggests income above threshold)";
+  }
+
+  function buildCrisisBlock(){
+    if(session.crisis === "no") return "";
+
+    const urgency =
+      session.crisis === "already"
+        ? `<b>Immediate Action Recommended:</b> Your household reported no heat / shutoff.`
+        : `<b>Urgent Action Recommended:</b> Your household reported a shutoff notice / fuel shortage.`;
+
+    return `
+      <div class="note" style="border-style:solid;border-color:#ffd7b1;background:#fff8ef;">
+        ${urgency}
+        <ul class="list">
+          <li>Gather the shutoff notice / fuel shortage documentation.</li>
+          <li>Prepare a recent heating bill or account statement.</li>
+          <li>Contact the official LIHEAP intake channel as soon as possible for crisis review.</li>
+        </ul>
+        <div class="small">In a real product, this block would surface county-specific hotlines and hours.</div>
+      </div>
+    `;
+  }
+
+  function buildDocsChecklist(){
+    const items = [
+      "Proof of identity (non-sensitive in prototype; real applications may require ID verification)",
+      "Proof of PA residency (example: lease, utility bill, mail)",
+      "Proof of household income (pay stubs, benefit letters, tax documents)",
+      `Most recent heating bill / account information (${session.heat})`
+    ];
+
+    if(session.housing.includes("Rent")) items.push("Landlord information (if utilities are included in rent)");
+    if(session.behind !== "no") items.push("Past-due notice or billing history (optional but helpful)");
+    if(session.crisis !== "no") items.push("Shutoff notice / statement showing lack of fuel or service");
+    if(session.vuln !== "none") items.push(`Documentation supporting vulnerability status (if applicable): ${prettyVuln(session.vuln)}`);
+
+    return items;
+  }
+
+  function buildApplicationSteps(){
+    let steps = [];
+
+    if(session.cls === "likely_ineligible"){
+      steps.push("Re-check your income estimate and household size for accuracy.");
+      steps.push("Consider contacting an official counselor: eligibility can depend on deductions and specific circumstances.");
+      if(session.crisis !== "no") steps.push("Even if income seems high, crisis situations may have different pathways—seek official guidance promptly.");
+      steps.push("If you are denied, request information on appeal / reconsideration steps.");
+      return steps;
+    }
+
+    if(session.cls === "needs_review"){
+      steps.push("Prepare all income documentation carefully (this case is near the threshold).");
+      steps.push("If any income is irregular (seasonal / gig), note that clearly for review.");
+    } else {
+      steps.push("Create a checklist folder: ID / residency / income / heating bill.");
+    }
+
+    steps.push("Submit an application through the official PA benefits portal or through an authorized assistance office.");
+    steps.push("Track your application status and respond promptly to requests for additional documentation.");
+    steps.push("If you receive a shutoff notice at any time, request a crisis review pathway.");
+    steps.push("Save confirmation numbers / screenshots for records.");
+
+    return steps;
+  }
+
+  function copySummary(){
+    const summary = [
+      "PA LIHEAP Smart Assistant (Prototype) — Screening Summary",
+      `County: ${session.county}`,
+      `Household size: ${session.hh}`,
+      `Income estimate: $${session.income.toLocaleString()}`,
+      `Heating source: ${session.heat}`,
+      `Housing type: ${session.housing}`,
+      `Billing status: ${prettyBehind(session.behind)}`,
+      `Crisis risk: ${prettyCrisis(session.crisis)}`,
+      `Vulnerability: ${prettyVuln(session.vuln)}`,
+      `Demo threshold: $${session.limit.toLocaleString()}`,
+      `Result: ${session.cls.replace("_"," ")}`,
+      "",
+      "Note: Prototype pre-screen only; final eligibility is determined by PA DHS."
+    ].join("\n");
+
+    navigator.clipboard.writeText(summary).then(() => {
+      alert("Copied summary to clipboard!");
+    }).catch(() => {
+      alert("Copy failed. You can manually select and copy from your browser.");
+    });
+  }
+
+  function backToIntake(){
+    setStep(1);
+    showOnly("step1");
+  }
+
+  function restart(){
+    session = {};
+    setStep(1);
+    showOnly("step1");
+  }
+
+  function fillDemo(){
+    document.getElementById("county").value = "Philadelphia";
+    document.getElementById("hh").value = "3";
+    document.getElementById("income").value = 29000;
+    document.getElementById("housing").value = "Renting";
+    document.getElementById("heat").value = "Gas";
+    document.getElementById("behind").value = "some";
+    document.getElementById("crisis").value = "notice";
+    document.getElementById("vuln").value = "child";
+    alert("Demo inputs filled. Click 'Run Smart Screening'.");
+  }
+
+  // ---------------------------
+  // Tiny FAQ assistant (rule-based)
+  // ---------------------------
+  function resetChat(){
+    const log = document.getElementById("chatlog");
+    log.innerHTML = "";
+  }
+  function userMsg(text){
+    const log = document.getElementById("chatlog");
+    const div = document.createElement("div");
+    div.className = "msg user";
+    div.innerHTML = `<div class="bubble">${escapeHtml(text)}</div>`;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+  function botMsg(text){
+    const log = document.getElementById("chatlog");
+    const div = document.createElement("div");
+    div.className = "msg bot";
+    div.innerHTML = `<div class="bubble">${text}</div>`;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function askTag(q){
+    document.getElementById("chatin").value = q;
+    sendChat();
+  }
+
+  function sendChat(){
+    const input = document.getElementById("chatin");
+    const q = (input.value || "").trim();
+    if(!q) return;
+    input.value = "";
+    userMsg(q);
+
+    const a = answerFaq(q);
+    botMsg(a);
+  }
+
+  function answerFaq(q){
+    const s = q.toLowerCase();
+
+    if(s.includes("document") || s.includes("documents") || s.includes("材料")){
+      const docs = buildDocsChecklist().slice(0,6).map(d => `• ${escapeHtml(d)}`).join("<br/>");
+      return `Here’s a typical checklist based on your inputs:<br/>${docs}<br/><div class="small" style="margin-top:6px;">In a real system, this would be aligned with the official DHS checklist.</div>`;
+    }
+
+    if(s.includes("apply") || s.includes("how") || s.includes("申请")){
+      const steps = buildApplicationSteps().slice(0,5).map((d,i)=> `${i+1}. ${escapeHtml(d)}`).join("<br/>");
+      return `A simple application path:<br/>${steps}<br/><div class="small" style="margin-top:6px;">This prototype doesn’t submit applications; it provides guidance only.</div>`;
+    }
+
+    if(s.includes("crisis") || s.includes("shut") || s.includes("停供") || s.includes("no heat")){
+      if(session.crisis === "no"){
+        return `“Crisis” usually refers to imminent loss of heat (e.g., shutoff notice, fuel shortage). If that happens, the tool would route you to urgent steps and official contact channels.`;
+      }
+      return `Because you indicated <b>${escapeHtml(prettyCrisis(session.crisis))}</b>, prioritize: (1) shutoff notice documentation, (2) heating bill/account info, (3) immediate official intake request for crisis review.`;
+    }
+
+    if(s.includes("rent") || s.includes("renter") || s.includes("租")){
+      return `Renters can still be eligible. In many cases, you may need landlord/utility information (especially if heat is included in rent). This prototype includes that in your checklist when “Renting” is selected.`;
+    }
+
+    if(s.includes("eligible") || s.includes("qualify") || s.includes("符合")){
+      const cls =
+        session.cls === "likely_eligible" ? "likely eligible" :
+        session.cls === "needs_review" ? "needs review" : "likely ineligible";
+      return `Your current screening result is <b>${cls}</b>. This is not a final decision—real eligibility depends on documentation and current program rules.`;
+    }
+
+    return `I can help with: <b>documents</b>, <b>how to apply</b>, <b>crisis grant</b>, and <b>renters</b>. Try clicking a suggested tag above.`;
+  }
+
+  // ---------------------------
+  // Feedback export
+  // ---------------------------
+  function exportFeedback(){
+    const name = (document.getElementById("tname").value || "Tester").trim();
+    const rate = document.getElementById("trate").value;
+    const good = (document.getElementById("tgood").value || "").trim();
+    const bad = (document.getElementById("tbad").value || "").trim();
+
+    const text =
+`Tester: ${name}
+Overall: ${rate}
+What worked well: ${good || "(blank)"}
+What was confusing / needs improvement: ${bad || "(blank)"}`;
+
+    navigator.clipboard.writeText(text).then(() => {
+      document.getElementById("fbOut").textContent = "Feedback copied to clipboard. Paste it into your Word/PDF submission.";
+    }).catch(() => {
+      document.getElementById("fbOut").textContent = text;
+    });
+  }
+
+  // ---------------------------
+  // Helpers
+  // ---------------------------
+  function prettyVuln(v){
+    if(v==="elder") return "Elderly (60+)";
+    if(v==="child") return "Child under 5";
+    if(v==="disability") return "Person with disability / serious health condition";
+    return "None";
+  }
+  function prettyCrisis(c){
+    if(c==="notice") return "Received shutoff notice / fuel shortage";
+    if(c==="already") return "Already shut off / no heat";
+    return "No";
+  }
+  function prettyBehind(b){
+    if(b==="some") return "A little behind";
+    if(b==="serious") return "Seriously behind";
+    return "Not behind";
+  }
+  function escapeHtml(str){
+    return (str||"").replace(/[&<>"']/g, m => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"
+    }[m]));
+  }
+</script>
+</body>
+</html>
